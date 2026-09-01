@@ -13,6 +13,8 @@ const {
   deleteInstanceSnapshot
 } = require('../incus');
 const { requireMobileAuth } = require('../auth');
+const { db } = require('../db');
+const { logAuditEvent } = require('../audit');
 
 const router = express.Router();
 
@@ -40,6 +42,87 @@ router.get('/health', async (req, res) => {
     mobile_actions: getMobileActionsStatus(),
     app_time_zone: process.env.APP_TIME_ZONE || null,
     time: new Date().toISOString()
+  });
+});
+
+function mobileClientResponse(client) {
+  if (!client) {
+    return null;
+  }
+
+  return {
+    id: client.id,
+    device_id: client.device_id,
+    device_name: client.device_name,
+    display_name:
+      client.display_name ||
+      client.device_name ||
+      client.device_id,
+    status: client.status,
+    role: client.role
+  };
+}
+
+router.get('/client', requireMobileAuth, (req, res) => {
+  res.json({
+    ok: true,
+    client: mobileClientResponse(req.mobileClient)
+  });
+});
+
+router.put('/client/name', requireMobileAuth, (req, res) => {
+  const displayName = String(
+    req.body?.display_name ?? ''
+  ).trim();
+
+  if (!displayName) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Client name is required'
+    });
+  }
+
+  if (displayName.length > 80) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Client name must be 80 characters or less'
+    });
+  }
+
+  const client = req.mobileClient;
+
+  db.prepare(`
+    UPDATE mobile_clients
+    SET display_name = ?
+    WHERE id = ?
+  `).run(displayName, client.id);
+
+  logAuditEvent({
+    actor_type: 'mobile_client',
+    actor_id: String(client.id),
+    actor_name: displayName,
+    event_type: 'client.rename',
+    target_type: 'mobile_client',
+    target_id: String(client.id),
+    result: 'success',
+    message: `Mobile client renamed to ${displayName}`,
+    metadata: {
+      device_id: client.device_id,
+      device_name: client.device_name,
+      old_display_name:
+        client.display_name ||
+        client.device_name ||
+        client.device_id,
+      new_display_name: displayName
+    }
+  });
+
+  res.json({
+    ok: true,
+    client: mobileClientResponse({
+      ...client,
+      display_name: displayName
+    })
   });
 });
 

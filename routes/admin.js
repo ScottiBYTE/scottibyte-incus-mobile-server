@@ -304,10 +304,17 @@ router.post('/clients/:id/rename', (req, res) => {
   const id = Number(req.params.id);
   const displayName = String(req.body.display_name ?? '').trim();
 
+  if (!displayName) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Client name is required'
+    });
+  }
+
   if (displayName.length > 80) {
     return res.status(400).json({
       ok: false,
-      error: 'Display name must be 80 characters or less'
+      error: 'Client name must be 80 characters or less'
     });
   }
 
@@ -324,11 +331,16 @@ router.post('/clients/:id/rename', (req, res) => {
     });
   }
 
+  const oldName =
+    client.display_name ||
+    client.device_name ||
+    client.device_id;
+
   db.prepare(`
     UPDATE mobile_clients
     SET display_name = ?
     WHERE id = ?
-  `).run(displayName || null, id);
+  `).run(displayName, id);
 
   logAuditEvent({
     ...getAdminActor(req),
@@ -336,19 +348,19 @@ router.post('/clients/:id/rename', (req, res) => {
     target_type: 'mobile_client',
     target_id: String(id),
     result: 'success',
-    message: `Renamed mobile client ${client.device_name || client.device_id}`,
+    message: `Renamed mobile client ${oldName} to ${displayName}`,
     metadata: {
       device_id: client.device_id,
       device_name: client.device_name,
-      old_display_name: client.display_name,
-      new_display_name: displayName || null
+      old_display_name: oldName,
+      new_display_name: displayName
     }
   });
 
   res.json({
     ok: true,
     id,
-    display_name: displayName || null
+    display_name: displayName
   });
 });
 

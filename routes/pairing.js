@@ -40,14 +40,16 @@ router.post('/request', (req, res) => {
     INSERT INTO mobile_clients (
       device_id,
       device_name,
+      display_name,
       app_version,
       status,
       role,
       created_at,
       last_ip
-    ) VALUES (?, ?, ?, 'pending', 'viewer', ?, ?)
+    ) VALUES (?, ?, ?, ?, 'pending', 'viewer', ?, ?)
   `).run(
     deviceId,
+    deviceName,
     deviceName,
     appVersion || null,
     nowIso(),

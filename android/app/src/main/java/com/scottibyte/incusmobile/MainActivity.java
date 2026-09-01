@@ -2,6 +2,7 @@ package com.scottibyte.incusmobile;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.os.Build;
 import android.os.Bundle;
 import android.net.Uri;
 import android.os.Handler;
@@ -60,7 +61,7 @@ public class MainActivity extends Activity {
     private static final String PREF_SERVER_URL = "server_url";
     private static final String PREF_CLIENT_ROLE = "client_role";
     private static final String DEFAULT_API_BASE_URL = "";
-    private static final String APP_VERSION = "0.7.0";
+    private static final String APP_VERSION = "0.8.0";
     private static final String PREFS_NAME = "scottibyte_incus_mobile";
     private static final String PREF_DEVICE_ID = "device_id";
     private static final String PREF_BEARER_TOKEN = "bearer_token";
@@ -131,12 +132,15 @@ public class MainActivity extends Activity {
     private EditText serverFilterInput;
     private EditText instanceFilterInput;
     private JSONArray lastInstances = null;
+    private volatile Map<String, String> remoteServerVersions =
+        new LinkedHashMap<>();
     private String selectedInstanceKey = "";
     private JSONObject lastSelectedInstance = null;
     private final HashSet<String> allowedOperations = new HashSet<>();
     private boolean mobileActionsEffectiveEnabled = true;
     private boolean suppressFilterEvents = false;
     private EditText deviceNameInput;
+    private Button saveClientNameButton;
     private final Handler pairingHandler = new Handler(Looper.getMainLooper());
     private boolean pairingPollingActive = false;
     private static final long PAIRING_POLL_INTERVAL_MS = 5000;
@@ -341,6 +345,55 @@ ensureDeviceId();
 
         saveServerUrlButton.setOnClickListener(v -> saveServerUrlFromInput());
 
+        TextView clientNameTitle = new TextView(this);
+        clientNameTitle.setText("Client Name");
+        clientNameTitle.setTextSize(14);
+        clientNameTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        clientNameTitle.setTextColor(0xFFFFFFFF);
+        clientNameTitle.setPadding(0, 18, 0, 0);
+
+        TextView clientNameHelp = new TextView(this);
+        clientNameHelp.setText(
+            "This name identifies the phone in the server dashboard and activity log."
+        );
+        clientNameHelp.setTextSize(12);
+        clientNameHelp.setTextColor(0xFFCBD5E1);
+        clientNameHelp.setPadding(0, 4, 0, 10);
+
+        deviceNameInput = new EditText(this);
+        deviceNameInput.setHint("Client name");
+        deviceNameInput.setSingleLine(true);
+        deviceNameInput.setText(getDeviceName());
+        deviceNameInput.setTextColor(0xFFFFFFFF);
+        deviceNameInput.setHintTextColor(0xFF94A3B8);
+        deviceNameInput.setTextSize(14);
+        deviceNameInput.setPadding(18, 12, 18, 12);
+        deviceNameInput.setBackground(
+            makeGlassBackground(
+                0xAA07111F,
+                0x8807111F,
+                0x5538BDF8,
+                1,
+                18
+            )
+        );
+
+        saveClientNameButton = new Button(this);
+        saveClientNameButton.setText("Save Client Name");
+        styleBubbleButton(saveClientNameButton);
+
+        LinearLayout.LayoutParams saveClientNameParams =
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+
+        saveClientNameParams.setMargins(0, 12, 0, 0);
+        saveClientNameButton.setLayoutParams(saveClientNameParams);
+        saveClientNameButton.setOnClickListener(
+            v -> saveClientNameFromInput()
+        );
+
         connectionStatusView = new TextView(this);
         connectionStatusView.setText("");
         connectionStatusView.setTextSize(13);
@@ -360,6 +413,10 @@ ensureDeviceId();
         serverConfigPanel.addView(serverConfigHelp);
         serverConfigPanel.addView(serverUrlInput);
         serverConfigPanel.addView(saveServerUrlButton);
+        serverConfigPanel.addView(clientNameTitle);
+        serverConfigPanel.addView(clientNameHelp);
+        serverConfigPanel.addView(deviceNameInput);
+        serverConfigPanel.addView(saveClientNameButton);
         serverConfigPanel.addView(connectionStatusView);
         serverConfigPanel.setVisibility(View.GONE);
 
@@ -393,12 +450,6 @@ ensureDeviceId();
         deviceIdView.setText("\nDevice ID:\n" + getLocalDeviceId());
         deviceIdView.setTextSize(14);
         deviceIdView.setVisibility(View.GONE);
-
-        deviceNameInput = new EditText(this);
-        deviceNameInput.setHint("Device name");
-        deviceNameInput.setSingleLine(true);
-        deviceNameInput.setText(getDeviceName());
-        deviceNameInput.setVisibility(View.GONE);
 
         healthButton = new Button(this);
         healthButton.setText("Server Health");
@@ -687,7 +738,6 @@ ensureDeviceId();
         layout.addView(title);
         layout.addView(apiUrl);
         layout.addView(deviceIdView);
-        layout.addView(deviceNameInput);
         layout.addView(healthButton);
         layout.addView(requestPairingButton);
         layout.addView(checkApprovalButton);
@@ -1014,11 +1064,41 @@ ensureDeviceId();
     private String getDeviceName() {
         String saved = prefs.getString(PREF_DEVICE_NAME, null);
 
-        if (saved != null && !saved.trim().isEmpty()) {
-            return saved;
+        if (saved != null
+                && !saved.trim().isEmpty()
+                && !saved.equalsIgnoreCase("Scott Android Phone")
+                && !saved.equalsIgnoreCase("Scott Mobile Phone")) {
+            return saved.trim();
         }
 
-        return "Scott Android Phone";
+        String deviceName = getDefaultDeviceName();
+
+        prefs.edit()
+            .putString(PREF_DEVICE_NAME, deviceName)
+            .apply();
+
+        return deviceName;
+    }
+
+    private String getDefaultDeviceName() {
+        String manufacturer = Build.MANUFACTURER == null
+            ? ""
+            : Build.MANUFACTURER.trim();
+
+        String model = Build.MODEL == null
+            ? ""
+            : Build.MODEL.trim();
+
+        if (model.isEmpty()) {
+            return "Android Phone";
+        }
+
+        if (manufacturer.isEmpty()
+                || model.regionMatches(true, 0, manufacturer, 0, manufacturer.length())) {
+            return model;
+        }
+
+        return manufacturer + " " + model;
     }
 
     private String getBearerToken() {
@@ -1034,6 +1114,87 @@ ensureDeviceId();
         prefs.edit()
             .putString(PREF_DEVICE_NAME, deviceNameInput.getText().toString().trim())
             .apply();
+    }
+
+    private void saveClientNameFromInput() {
+        if (deviceNameInput == null || prefs == null) {
+            return;
+        }
+
+        String clientName =
+            deviceNameInput.getText().toString().trim();
+
+        if (clientName.isEmpty()) {
+            setConnectionStatus("Enter a client name.");
+            return;
+        }
+
+        if (clientName.length() > 80) {
+            setConnectionStatus(
+                "Client name must be 80 characters or less."
+            );
+            return;
+        }
+
+        String token = getBearerToken();
+
+        if (token == null || token.trim().isEmpty()) {
+            prefs.edit()
+                .putString(PREF_DEVICE_NAME, clientName)
+                .apply();
+
+            updateHeaderDetailsView();
+            setConnectionStatus(
+                "Client name saved. It will be used when this phone pairs."
+            );
+            return;
+        }
+
+        saveClientNameButton.setEnabled(false);
+        setConnectionStatus("Saving client name...");
+
+        new Thread(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("display_name", clientName);
+
+                HttpResult result = httpRequest(
+                    "PUT",
+                    "/api/mobile/client/name",
+                    body.toString(),
+                    token
+                );
+
+                if (result.code >= 200 && result.code < 300) {
+                    JSONObject json = new JSONObject(result.body);
+
+                    if (json.optBoolean("ok")) {
+                        updateClientIdentityFromResponse(json);
+
+                        runOnUiThread(() -> {
+                            deviceNameInput.setText(getDeviceName());
+                            setConnectionStatus(
+                                "Client name saved on the server."
+                            );
+                        });
+
+                        return;
+                    }
+                }
+
+                runOnUiThread(
+                    () -> setConnectionStatus(result.toDisplayString())
+                );
+            } catch (Exception e) {
+                runOnUiThread(
+                    () -> setConnectionStatus(errorText(e))
+                );
+            } finally {
+                runOnUiThread(
+                    () -> saveClientNameButton.setEnabled(true)
+                );
+            }
+        }).start();
     }
 
     private void saveBearerToken(String token) {
@@ -1453,6 +1614,51 @@ ensureDeviceId();
 
         new Thread(() -> {
             try {
+                try {
+                    HttpResult clientResult = httpRequest(
+                        "GET",
+                        "/api/mobile/client",
+                        null,
+                        token
+                    );
+
+                    if (
+                        clientResult.code >= 200 &&
+                        clientResult.code < 300
+                    ) {
+                        JSONObject clientJson =
+                            new JSONObject(clientResult.body);
+
+                        if (clientJson.optBoolean("ok")) {
+                            updateClientIdentityFromResponse(clientJson);
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+
+                try {
+                    HttpResult remotesResult = httpRequest(
+                        "GET",
+                        "/api/mobile/remotes",
+                        null,
+                        token
+                    );
+
+                    if (
+                        remotesResult.code >= 200 &&
+                        remotesResult.code < 300
+                    ) {
+                        JSONObject remotesJson =
+                            new JSONObject(remotesResult.body);
+
+                        if (remotesJson.optBoolean("ok")) {
+                            updateRemoteServerVersions(remotesJson);
+                        }
+                    }
+                } catch (Exception ignored) {
+                    remoteServerVersions = new LinkedHashMap<>();
+                }
+
                 HttpResult result = httpRequest(
                     "GET",
                     "/api/mobile/instances",
@@ -1474,6 +1680,32 @@ ensureDeviceId();
                 setStatus(errorText(e));
             }
         }).start();
+    }
+
+    private void updateRemoteServerVersions(JSONObject json) {
+        Map<String, String> versions = new LinkedHashMap<>();
+        JSONArray remotes = json.optJSONArray("remotes");
+
+        if (remotes != null) {
+            for (int i = 0; i < remotes.length(); i++) {
+                JSONObject remote = remotes.optJSONObject(i);
+
+                if (remote == null) {
+                    continue;
+                }
+
+                String name = remote.optString("name", "").trim();
+                String version = remote
+                    .optString("server_version", "")
+                    .trim();
+
+                if (!name.isEmpty()) {
+                    versions.put(name, version);
+                }
+            }
+        }
+
+        remoteServerVersions = versions;
     }
 
     private void setInstancesFromResponse(JSONObject json) {
@@ -1828,28 +2060,57 @@ ensureDeviceId();
         }
 
         String role = "";
+        String clientName = "";
 
         JSONObject client = json.optJSONObject("client");
-        if (client != null) {
-            role = client.optString("role", "").trim();
+
+        if (client == null) {
+            client = json.optJSONObject("mobile_client");
         }
 
-        if (role.isEmpty()) {
-            JSONObject mobileClient = json.optJSONObject("mobile_client");
-            if (mobileClient != null) {
-                role = mobileClient.optString("role", "").trim();
-            }
+        if (client != null) {
+            role = client.optString("role", "").trim();
+            clientName = client
+                .optString(
+                    "display_name",
+                    client.optString(
+                        "device_name",
+                        client.optString("device_id", "")
+                    )
+                )
+                .trim();
         }
 
         if (role.isEmpty()) {
             role = json.optString("role", "").trim();
         }
 
+        SharedPreferences.Editor editor = prefs.edit();
+
         if (!role.isEmpty()) {
             mobileClientRole = role;
-            prefs.edit().putString(PREF_CLIENT_ROLE, role).apply();
-            runOnUiThread(this::updateHeaderDetailsView);
+            editor.putString(PREF_CLIENT_ROLE, role);
         }
+
+        if (!clientName.isEmpty()) {
+            editor.putString(PREF_DEVICE_NAME, clientName);
+        }
+
+        editor.apply();
+
+        String synchronizedName = clientName;
+
+        runOnUiThread(() -> {
+            if (
+                !synchronizedName.isEmpty() &&
+                deviceNameInput != null &&
+                !deviceNameInput.hasFocus()
+            ) {
+                deviceNameInput.setText(synchronizedName);
+            }
+
+            updateHeaderDetailsView();
+        });
     }
 
     private void updateHeaderDetailsView() {
@@ -2207,7 +2468,19 @@ ensureDeviceId();
             title.setTextColor(0xFFFFFFFF);
 
             TextView countsView = new TextView(this);
-            String serverStats = row[0] + (row[0] == 1 ? " instance\n" : " instances\n") +
+
+            String serverVersion =
+                remoteServerVersions.get(remote);
+
+            String versionText =
+                serverVersion == null || serverVersion.trim().isEmpty()
+                    ? "Incus version unavailable"
+                    : "Incus version: " + serverVersion.trim();
+
+            String serverStats =
+                versionText + "\n" +
+                row[0] +
+                (row[0] == 1 ? " instance\n" : " instances\n") +
                 row[1] + " running / " +
                 row[2] + " stopped";
 

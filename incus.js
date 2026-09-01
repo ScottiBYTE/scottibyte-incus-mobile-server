@@ -89,15 +89,37 @@ function runIncus(args, timeoutMs = 15000) {
   });
 }
 
+async function getRemoteServerVersion(remoteName) {
+  try {
+    const stdout = await runIncus(
+      ['query', `${remoteName}:/1.0`],
+      10000
+    );
+
+    const data = JSON.parse(stdout);
+    const version = String(
+      data?.environment?.server_version || ''
+    ).trim();
+
+    return version || null;
+  } catch (err) {
+    return null;
+  }
+}
+
 async function getRemotes() {
   const inventory = await getRemoteInventory();
-  return inventory.managed.map((remote) => ({
-    name: remote.name,
-    addr: remote.addr,
-    protocol: remote.protocol,
-    auth_type: remote.auth_type,
-    project: remote.project || 'default'
-  }));
+
+  return Promise.all(
+    inventory.managed.map(async (remote) => ({
+      name: remote.name,
+      addr: remote.addr,
+      protocol: remote.protocol,
+      auth_type: remote.auth_type,
+      project: remote.project || 'default',
+      server_version: await getRemoteServerVersion(remote.name)
+    }))
+  );
 }
 
 function normalizeRemoteEntry(name, remote) {
