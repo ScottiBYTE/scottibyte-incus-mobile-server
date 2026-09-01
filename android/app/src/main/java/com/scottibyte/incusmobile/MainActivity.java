@@ -88,6 +88,9 @@ public class MainActivity extends Activity {
     private Button headerDetailsButton;
     private Button headerVersionButton;
     private TextView headerDetailsView;
+    private LinearLayout connectionActionsRow;
+    private Button changeServerButton;
+    private Button renameClientButton;
     private boolean headerDetailsVisible = false;
     private boolean headerDetailsManuallyOpened = false;
     private final Handler headerCollapseHandler = new Handler(Looper.getMainLooper());
@@ -244,6 +247,56 @@ ensureDeviceId();
         headerDetailsView.setLayoutParams(headerDetailsViewParams);
 
         headerDetailsView.setVisibility(View.GONE);
+
+        connectionActionsRow = new LinearLayout(this);
+        connectionActionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        connectionActionsRow.setVisibility(View.GONE);
+
+        LinearLayout.LayoutParams connectionActionsParams =
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+
+        connectionActionsParams.setMargins(0, 0, 0, 12);
+        connectionActionsRow.setLayoutParams(connectionActionsParams);
+
+        changeServerButton = new Button(this);
+        changeServerButton.setText("Change Server");
+        styleBubbleButton(changeServerButton);
+
+        LinearLayout.LayoutParams changeServerParams =
+            new LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            );
+
+        changeServerParams.setMargins(0, 0, 6, 0);
+        changeServerButton.setLayoutParams(changeServerParams);
+        changeServerButton.setOnClickListener(
+            v -> showChangeServerDialog()
+        );
+
+        renameClientButton = new Button(this);
+        renameClientButton.setText("Rename Client");
+        styleBubbleButton(renameClientButton);
+
+        LinearLayout.LayoutParams renameClientParams =
+            new LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            );
+
+        renameClientParams.setMargins(6, 0, 0, 0);
+        renameClientButton.setLayoutParams(renameClientParams);
+        renameClientButton.setOnClickListener(
+            v -> showRenameClientDialog()
+        );
+
+        connectionActionsRow.addView(changeServerButton);
+        connectionActionsRow.addView(renameClientButton);
 
         headerVersionButton = new Button(this);
         headerVersionButton.setText("Android App " + APP_VERSION + " • Check update ▸");
@@ -424,6 +477,7 @@ ensureDeviceId();
         fixedHeaderLayout.addView(brandRow);
         fixedHeaderLayout.addView(headerDetailsButton);
         fixedHeaderLayout.addView(headerDetailsView);
+        fixedHeaderLayout.addView(connectionActionsRow);
         fixedHeaderLayout.addView(headerVersionButton);
         fixedHeaderLayout.addView(serverConfigPanel);
 
@@ -1124,6 +1178,183 @@ ensureDeviceId();
         prefs.edit()
             .putString(PREF_DEVICE_NAME, deviceNameInput.getText().toString().trim())
             .apply();
+    }
+
+    private interface TextInputHandler {
+        void onSubmit(String value);
+    }
+
+    private void showTextInputDialog(
+        String titleText,
+        String messageText,
+        String currentValue,
+        String hintText,
+        String positiveText,
+        TextInputHandler handler
+    ) {
+        Dialog dialog = new Dialog(this);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(30, 26, 30, 24);
+        panel.setBackground(
+            makeGlassBackground(
+                0xFF10233F,
+                0xFF07111F,
+                0xCC38BDF8,
+                1,
+                28
+            )
+        );
+
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        title.setTextSize(22);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(0xFFFFFFFF);
+
+        TextView message = new TextView(this);
+        message.setText(messageText);
+        message.setTextSize(14);
+        message.setTextColor(0xFFCBD5E1);
+        message.setPadding(0, 8, 0, 18);
+
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(currentValue);
+        input.setHint(hintText);
+        input.setTextColor(0xFFFFFFFF);
+        input.setHintTextColor(0xFF94A3B8);
+        input.setTextSize(16);
+        input.setPadding(18, 14, 18, 14);
+        input.setBackground(
+            makeGlassBackground(
+                0xFF07111F,
+                0xFF07111F,
+                0x8838BDF8,
+                1,
+                18
+            )
+        );
+
+        if (input.getText().length() > 0) {
+            input.setSelection(input.getText().length());
+        }
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, 18, 0, 0);
+
+        Button cancelButton = new Button(this);
+        cancelButton.setText("Cancel");
+        styleBubbleButton(cancelButton);
+
+        LinearLayout.LayoutParams cancelParams =
+            new LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            );
+
+        cancelParams.setMargins(0, 0, 6, 0);
+        cancelButton.setLayoutParams(cancelParams);
+
+        Button positiveButton = new Button(this);
+        positiveButton.setText(positiveText);
+        styleBubbleButton(positiveButton);
+
+        LinearLayout.LayoutParams positiveParams =
+            new LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            );
+
+        positiveParams.setMargins(6, 0, 0, 0);
+        positiveButton.setLayoutParams(positiveParams);
+
+        cancelButton.setOnClickListener(v -> dialog.dismiss());
+
+        positiveButton.setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            dialog.dismiss();
+            handler.onSubmit(value);
+        });
+
+        actions.addView(cancelButton);
+        actions.addView(positiveButton);
+
+        panel.addView(title);
+        panel.addView(message);
+        panel.addView(input);
+        panel.addView(actions);
+
+        dialog.setContentView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+
+        Window window = dialog.getWindow();
+
+        if (window != null) {
+            window.setBackgroundDrawable(
+                new ColorDrawable(0x00000000)
+            );
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            );
+
+            WindowManager.LayoutParams attributes =
+                window.getAttributes();
+
+            attributes.dimAmount = 0.72f;
+            window.setAttributes(attributes);
+            window.setSoftInputMode(
+                WindowManager.LayoutParams
+                    .SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            );
+        }
+
+        dialog.setOnShowListener(ignored -> {
+            Window shownWindow = dialog.getWindow();
+
+            if (shownWindow != null) {
+                shownWindow.setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT
+                );
+            }
+
+            input.requestFocus();
+        });
+
+        dialog.show();
+    }
+
+    private void showRenameClientDialog() {
+        showTextInputDialog(
+            "Rename Client",
+            "This name appears in the server dashboard and future activity.",
+            getDeviceName(),
+            "Client name",
+            "Save",
+            value -> {
+                deviceNameInput.setText(value);
+                saveClientNameFromInput();
+            }
+        );
+    }
+
+    private void showChangeServerDialog() {
+        showTextInputDialog(
+            "Change Server",
+            "Changing servers removes this phone's current token and requires pairing again.",
+            getApiBaseUrl(),
+            "https://your-incus-mobile-server.example.com",
+            "Change",
+            value -> {
+                serverUrlInput.setText(value);
+                saveServerUrlFromInput();
+            }
+        );
     }
 
     private void saveClientNameFromInput() {
@@ -1960,7 +2191,7 @@ ensureDeviceId();
             return;
         }
 
-        if (!hasServerUrl() || headerDetailsVisible) {
+        if (!hasServerUrl()) {
             serverConfigPanel.setVisibility(View.VISIBLE);
         } else {
             serverConfigPanel.setVisibility(View.GONE);
@@ -2189,6 +2420,11 @@ ensureDeviceId();
             if (headerVersionButton != null) {
                 headerVersionButton.setVisibility(View.GONE);
             }
+
+            if (connectionActionsRow != null) {
+                connectionActionsRow.setVisibility(View.GONE);
+            }
+
             return;
         }
 
@@ -2207,6 +2443,19 @@ ensureDeviceId();
             "\n\nRole\n" + getClientRoleDisplay()
         );
         headerDetailsView.setVisibility(View.VISIBLE);
+
+        if (connectionActionsRow != null) {
+            connectionActionsRow.setVisibility(
+                hasServerUrl() ? View.VISIBLE : View.GONE
+            );
+        }
+
+        if (renameClientButton != null) {
+            renameClientButton.setVisibility(
+                hasBearerToken() ? View.VISIBLE : View.GONE
+            );
+        }
+
         if (headerVersionButton != null) {
             updateAndroidVersionButton();
             headerVersionButton.setVisibility(View.VISIBLE);
@@ -2506,7 +2755,7 @@ ensureDeviceId();
 
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(30, 24, 30, 24);
+            card.setPadding(24, 18, 24, 18);
 
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2558,7 +2807,7 @@ ensureDeviceId();
             countsView.setText(serverStats);
             countsView.setTextSize(15);
             countsView.setTextColor(0xFFCBD5E1);
-            countsView.setPadding(0, 8, 0, 0);
+            countsView.setPadding(0, 6, 0, 0);
 
             card.setClickable(true);
             card.setFocusable(true);
@@ -2568,7 +2817,9 @@ ensureDeviceId();
 
                 if (serverFilterInput != null) {
                     serverFilterInput.setText(remote);
-                    serverFilterInput.setSelection(serverFilterInput.getText().length());
+                    serverFilterInput.setSelection(
+                        serverFilterInput.getText().length()
+                    );
                 }
 
                 suppressFilterEvents = false;
@@ -2576,15 +2827,42 @@ ensureDeviceId();
                 renderInstancesList();
             });
 
+            LinearLayout contentRow = new LinearLayout(this);
+            contentRow.setOrientation(LinearLayout.HORIZONTAL);
+            contentRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            LinearLayout textColumn = new LinearLayout(this);
+            textColumn.setOrientation(LinearLayout.VERTICAL);
+
+            LinearLayout.LayoutParams textColumnParams =
+                new LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                );
+
+            textColumn.setLayoutParams(textColumnParams);
+            textColumn.addView(title);
+            textColumn.addView(countsView);
+
             TextView chevron = new TextView(this);
             chevron.setText("›");
             chevron.setTextSize(34);
             chevron.setTextColor(0xFF7DD3FC);
-            chevron.setGravity(Gravity.END);
+            chevron.setGravity(Gravity.CENTER);
 
-            card.addView(title);
-            card.addView(countsView);
-            card.addView(chevron);
+            LinearLayout.LayoutParams chevronParams =
+                new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                );
+
+            chevronParams.setMargins(18, 0, 0, 0);
+            chevron.setLayoutParams(chevronParams);
+
+            contentRow.addView(textColumn);
+            contentRow.addView(chevron);
+            card.addView(contentRow);
 
             serverCardsContainer.addView(card);
         }
