@@ -372,6 +372,32 @@ function renderSummary() {
   }
 }
 
+function formatServerUptime(seconds) {
+  const value = Number(seconds);
+
+  if (!Number.isFinite(value) || value < 0) {
+    return '-';
+  }
+
+  if (value < 60) {
+    return '<1m';
+  }
+
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+
+  return `${minutes}m`;
+}
+
 function renderRemotes() {
   const rows = sortRows(state.remotes, state.remoteSort);
   const tbody = $('remotesBody');
@@ -393,6 +419,8 @@ function renderRemotes() {
         <td>${bubble(r.protocol || '-', 'neutral')}</td>
         <td>${bubble(r.auth_type || '-', 'neutral')}</td>
         <td>${escapeHtml(r.project || 'default')}</td>
+        <td>${escapeHtml(r.server_version || '-')}</td>
+        <td>${escapeHtml(formatServerUptime(r.uptime_seconds))}</td>
         <td>${status}</td>
         <td>${escapeHtml(count)}</td>
         <td>

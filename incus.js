@@ -89,36 +89,72 @@ function runIncus(args, timeoutMs = 15000) {
   });
 }
 
-async function getRemoteServerVersion(remoteName) {
-  try {
-    const stdout = await runIncus(
+async function getRemoteServerDetails(remoteName) {
+  const [serverResult, metricsResult] = await Promise.allSettled([
+    runIncus(
       ['query', `${remoteName}:/1.0`],
       10000
+    ),
+    runIncus(
+      ['query', `${remoteName}:/1.0/metrics`],
+      10000
+    )
+  ]);
+
+  let serverVersion = null;
+  let uptimeSeconds = null;
+
+  if (serverResult.status === 'fulfilled') {
+    try {
+      const data = JSON.parse(serverResult.value);
+      const version = String(
+        data?.environment?.server_version || ''
+      ).trim();
+
+      serverVersion = version || null;
+    } catch (err) {
+      serverVersion = null;
+    }
+  }
+
+  if (metricsResult.status === 'fulfilled') {
+    const match = String(metricsResult.value).match(
+      /^incus_uptime_seconds\s+([0-9.eE+-]+)\s*$/m
     );
 
-    const data = JSON.parse(stdout);
-    const version = String(
-      data?.environment?.server_version || ''
-    ).trim();
+    if (match) {
+      const parsed = Number(match[1]);
 
-    return version || null;
-  } catch (err) {
-    return null;
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        uptimeSeconds = Math.floor(parsed);
+      }
+    }
   }
+
+  return {
+    server_version: serverVersion,
+    uptime_seconds: uptimeSeconds
+  };
 }
 
-async function getRemotes() {
-  const inventory = await getRemoteInventory();
+async function getRemotes(existingInventory = null) {
+  const inventory =
+    existingInventory || await getRemoteInventory();
 
   return Promise.all(
-    inventory.managed.map(async (remote) => ({
-      name: remote.name,
-      addr: remote.addr,
-      protocol: remote.protocol,
-      auth_type: remote.auth_type,
-      project: remote.project || 'default',
-      server_version: await getRemoteServerVersion(remote.name)
-    }))
+    inventory.managed.map(async (remote) => {
+      const details = await getRemoteServerDetails(remote.name);
+
+      return {
+        name: remote.name,
+        addr: remote.addr,
+        protocol: remote.protocol,
+        auth_type: remote.auth_type,
+        project: remote.project || 'default',
+        server_version: details.server_version,
+        uptime_seconds: details.uptime_seconds
+      };
+    })
   );
 }
 

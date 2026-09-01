@@ -137,6 +137,8 @@ public class MainActivity extends Activity {
     private JSONArray lastInstances = null;
     private volatile Map<String, String> remoteServerVersions =
         new LinkedHashMap<>();
+    private volatile Map<String, Long> remoteServerUptimes =
+        new LinkedHashMap<>();
     private String selectedInstanceKey = "";
     private JSONObject lastSelectedInstance = null;
     private final HashSet<String> allowedOperations = new HashSet<>();
@@ -1928,6 +1930,7 @@ ensureDeviceId();
 
     private void updateRemoteServerVersions(JSONObject json) {
         Map<String, String> versions = new LinkedHashMap<>();
+        Map<String, Long> uptimes = new LinkedHashMap<>();
         JSONArray remotes = json.optJSONArray("remotes");
 
         if (remotes != null) {
@@ -1943,13 +1946,41 @@ ensureDeviceId();
                     .optString("server_version", "")
                     .trim();
 
+                long uptimeSeconds =
+                    remote.optLong("uptime_seconds", -1);
+
                 if (!name.isEmpty()) {
                     versions.put(name, version);
+
+                    if (uptimeSeconds >= 0) {
+                        uptimes.put(name, uptimeSeconds);
+                    }
                 }
             }
         }
 
         remoteServerVersions = versions;
+        remoteServerUptimes = uptimes;
+    }
+
+    private String formatServerUptime(long uptimeSeconds) {
+        if (uptimeSeconds < 60) {
+            return "<1m";
+        }
+
+        long days = uptimeSeconds / 86400;
+        long hours = (uptimeSeconds % 86400) / 3600;
+        long minutes = (uptimeSeconds % 3600) / 60;
+
+        if (days > 0) {
+            return days + "d " + hours + "h";
+        }
+
+        if (hours > 0) {
+            return hours + "h " + minutes + "m";
+        }
+
+        return minutes + "m";
     }
 
     private void setInstancesFromResponse(JSONObject json) {
@@ -2787,7 +2818,16 @@ ensureDeviceId();
             String versionText =
                 serverVersion == null || serverVersion.trim().isEmpty()
                     ? "Incus version unavailable"
-                    : "Incus version: " + serverVersion.trim();
+                    : "Incus " + serverVersion.trim();
+
+            Long uptimeSeconds =
+                remoteServerUptimes.get(remote);
+
+            if (uptimeSeconds != null) {
+                versionText +=
+                    " • Uptime " +
+                    formatServerUptime(uptimeSeconds);
+            }
 
             String serverStats =
                 versionText + "\n" +

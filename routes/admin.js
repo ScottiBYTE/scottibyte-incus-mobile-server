@@ -1,7 +1,14 @@
 const express = require('express');
 const crypto = require('crypto');
 const { db } = require('../db');
-const { getAllInstances, getRemoteInventory, addRemoteViaSsh, removeRemote, testRemote } = require('../incus');
+const {
+  getAllInstances,
+  getRemoteInventory,
+  getRemotes,
+  addRemoteViaSsh,
+  removeRemote,
+  testRemote
+} = require('../incus');
 const { logAuditEvent, listAuditEvents, listAuditEventsForExport, getAdminActor } = require('../audit');
 const {
   listOperationDefinitionsForRole,
@@ -532,10 +539,11 @@ router.post('/clients/:id/role', (req, res) => {
 router.get('/remotes', async (req, res) => {
   try {
     const inventory = await getRemoteInventory();
+    const managed = await getRemotes(inventory);
 
     res.json({
       ok: true,
-      managed: inventory.managed,
+      managed,
       ignored: inventory.ignored
     });
   } catch (err) {
