@@ -23,7 +23,7 @@ const ANDROID_VERSION_INFO = {
   server_release: 'v1.7.0',
   android_version: '0.8.0',
   android_release: 'v1.7.0',
-  apk_url: 'https://github.com/ScottiBYTE/scottibyte-incus-mobile-server/releases/download/v1.7.0/ScottiBYTE-Incus-Mobile-Android-v0.8.0-debug.apk',
+  apk_url: 'https://github.com/ScottiBYTE/scottibyte-incus-mobile-server/releases/download/v1.7.0/ScottiBYTE-Incus-Mobile-Android-v0.8.0.apk',
   android_release_url: 'https://github.com/ScottiBYTE/scottibyte-incus-mobile-server/releases/tag/v1.7.0'
 };
 

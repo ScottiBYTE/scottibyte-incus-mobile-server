@@ -62,4 +62,4 @@ Server `v1.7.0` and Android client `v0.8.0` add synchronized client naming, Incu
 
 ## Android APK
 
-`ScottiBYTE-Incus-Mobile-Android-v0.8.0-debug.apk`
+`ScottiBYTE-Incus-Mobile-Android-v0.8.0.apk`
