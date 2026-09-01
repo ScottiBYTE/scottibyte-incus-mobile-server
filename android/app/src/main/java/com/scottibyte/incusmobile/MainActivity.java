@@ -1066,8 +1066,7 @@ ensureDeviceId();
 
         if (saved != null
                 && !saved.trim().isEmpty()
-                && !saved.equalsIgnoreCase("Scott Android Phone")
-                && !saved.equalsIgnoreCase("Scott Mobile Phone")) {
+                && !isLegacyDefaultClientName(saved)) {
             return saved.trim();
         }
 
@@ -1078,6 +1077,17 @@ ensureDeviceId();
             .apply();
 
         return deviceName;
+    }
+
+    private boolean isLegacyDefaultClientName(String name) {
+        if (name == null) {
+            return false;
+        }
+
+        String value = name.trim();
+
+        return value.equalsIgnoreCase("Scott Android Phone") ||
+            value.equalsIgnoreCase("Scott Mobile Phone");
     }
 
     private String getDefaultDeviceName() {
@@ -1630,7 +1640,10 @@ ensureDeviceId();
                             new JSONObject(clientResult.body);
 
                         if (clientJson.optBoolean("ok")) {
-                            updateClientIdentityFromResponse(clientJson);
+                            synchronizeClientNameFromServer(
+                                clientJson,
+                                token
+                            );
                         }
                     }
                 } catch (Exception ignored) {
@@ -2052,6 +2065,56 @@ ensureDeviceId();
                 });
             }
         }).start();
+    }
+
+    private void synchronizeClientNameFromServer(
+        JSONObject json,
+        String token
+    ) throws Exception {
+        JSONObject client = json.optJSONObject("client");
+
+        if (client != null) {
+            String serverName = client
+                .optString(
+                    "display_name",
+                    client.optString("device_name", "")
+                )
+                .trim();
+
+            if (isLegacyDefaultClientName(serverName)) {
+                /*
+                 * Preserve an existing locally customized name. If the
+                 * local value is also a legacy default, getDeviceName()
+                 * replaces it with the manufacturer/model name.
+                 */
+                String migratedName = getDeviceName();
+                JSONObject body = new JSONObject();
+
+                body.put("display_name", migratedName);
+
+                HttpResult renameResult = httpRequest(
+                    "PUT",
+                    "/api/mobile/client/name",
+                    body.toString(),
+                    token
+                );
+
+                if (
+                    renameResult.code >= 200 &&
+                    renameResult.code < 300
+                ) {
+                    JSONObject renamedJson =
+                        new JSONObject(renameResult.body);
+
+                    if (renamedJson.optBoolean("ok")) {
+                        updateClientIdentityFromResponse(renamedJson);
+                        return;
+                    }
+                }
+            }
+        }
+
+        updateClientIdentityFromResponse(json);
     }
 
     private void updateClientIdentityFromResponse(JSONObject json) {
