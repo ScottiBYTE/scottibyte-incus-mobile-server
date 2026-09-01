@@ -6,25 +6,33 @@ The project is designed for homelab and small infrastructure environments where 
 
 ## Latest Release
 
-### Server v1.6.0
+### Server v1.7.0
 
-Server `v1.6.0` adds instance IPv4 reporting and authoritative nested Docker detection for running containers, including Docker installation state, daemon status, and active versus configured container counts.
+Server `v1.7.0` adds synchronized mobile-client naming, Incus version and daemon-uptime reporting, Android app-version synchronization, and version and uptime columns in the Authorized Incus Servers table.
 
-### Android Client v0.7.0
+### Android Client v0.8.0
 
-Android `v0.7.0` displays primary IPv4 addresses for running containers and virtual machines and adds detailed nested Docker status to instance detail cards.
+Android `v0.8.0` adds two-way client-name synchronization, automatic migration of legacy default names, Incus version and uptime display, compact server cards, and themed Change Server and Rename Client dialogs.
 
-The Android client and server are versioned independently. Android `v0.7.0` is published as an asset on the server `v1.6.0` GitHub release.
+The Android client and server are versioned independently. Android `v0.8.0` is published as an asset on the server `v1.7.0` GitHub release.
 
 ## Screenshot
 
 ![ScottiBYTE Incus Mobile Server Admin Dashboard](screenshots/scottibyte-incus-mobile-server-dashboard.png)
+
+### Incus Versions and Uptime
+
+![ScottiBYTE Incus Mobile Server Versions and Uptime](screenshots/scottibyte-incus-mobile-server-version-uptime.png)
 
 ## Features
 
 - Web-based admin dashboard
 - First-run admin setup with mandatory 2FA
 - Mobile client authorization and role assignment
+- Two-way mobile client-name synchronization
+- Immutable historical audit identities with rename transition events
+- Android app-version tracking for authenticated clients
+- Incus server version and daemon-uptime reporting
 - Viewer, Operator, and Admin role policy
 - Global mobile actions safety switch
 - Incus server management from the web UI

@@ -15,7 +15,23 @@ function getBearerToken(req) {
   return match ? match[1].trim() : null;
 }
 
-function validateMobileBearerTokenValue(token, ipAddress) {
+function getMobileAppVersion(req) {
+  const value = String(
+    req.headers['x-incus-mobile-app-version'] || ''
+  ).trim();
+
+  if (!value || value.length > 40) {
+    return null;
+  }
+
+  return value;
+}
+
+function validateMobileBearerTokenValue(
+  token,
+  ipAddress,
+  appVersion = null
+) {
   const cleanToken = String(token || '').trim();
 
   if (!cleanToken) {
@@ -44,16 +60,26 @@ function validateMobileBearerTokenValue(token, ipAddress) {
   db.prepare(`
     UPDATE mobile_clients
     SET last_seen_at = ?,
-        last_ip = ?
+        last_ip = ?,
+        app_version = COALESCE(?, app_version)
     WHERE id = ?
-  `).run(nowIso(), ipAddress || null, client.id);
+  `).run(
+    nowIso(),
+    ipAddress || null,
+    appVersion,
+    client.id
+  );
 
   return client;
 }
 
 function validateMobileToken(req, res, next) {
   const token = getBearerToken(req);
-  const client = validateMobileBearerTokenValue(token, req.ip);
+  const client = validateMobileBearerTokenValue(
+    token,
+    req.ip,
+    getMobileAppVersion(req)
+  );
 
   if (!token) {
     return res.status(401).json({

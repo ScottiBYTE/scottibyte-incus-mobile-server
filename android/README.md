@@ -6,13 +6,17 @@ The Android client connects to the ScottiBYTE Incus Mobile Server API. It does n
 
 ## Current Release
 
-### Android v0.7.0
+### Android v0.8.0
 
-Android `v0.7.0` displays primary IPv4 addresses for running containers and virtual machines and adds detailed nested Docker installation, daemon, and container-count status.
+Android `v0.8.0` adds synchronized client naming, automatic migration from legacy default names, Incus server version and uptime display, compact server cards, and themed connection-management dialogs.
 
-This client is published as an APK asset on the ScottiBYTE Incus Mobile Server `v1.6.0` GitHub release.
+This client is published as an APK asset on the ScottiBYTE Incus Mobile Server `v1.7.0` GitHub release.
 
 ## Screenshots
+
+### Connection Details and Client Naming
+
+![ScottiBYTE Incus Mobile Android Connection Details](../screenshots/scottibyte-incus-mobile-client-connection-details.png)
 
 ### Server List
 
@@ -33,7 +37,14 @@ This client is published as an APK asset on the ScottiBYTE Incus Mobile Server `
 ## Features
 
 - Pair with ScottiBYTE Incus Mobile Server
+- Rename the client from Android or the server dashboard
+- Synchronize server-side client-name changes back to Android
+- Migrate legacy Scott default names while preserving custom names
+- Report the installed Android app version during authenticated use
 - View configured Incus servers
+- View each Incus server version and daemon uptime
+- Use compact server cards with vertically centered navigation controls
+- Use themed Change Server and Rename Client dialogs
 - Distinguish Online, Offline, No Quorum, and Inventory Error states
 - Continue showing partial inventory when some remotes are unavailable
 - Browse instances by server
@@ -113,12 +124,14 @@ HTTPS is recommended for production or remote access.
 
 ## Server List View
 
-The server list summarizes configured Incus servers and their instance counts.
+The server list summarizes configured Incus servers, their Incus versions, daemon uptimes, and instance counts.
 
 The app shows:
 
 - Total servers
 - Reachable server count
+- Incus server version
+- Incus daemon uptime
 - Running instance count
 - Stopped instance count
 - Inventory issues
@@ -240,7 +253,7 @@ Use the full Incus CLI or administrative workstation for:
 - Android device
 - Network access to ScottiBYTE Incus Mobile Server
 - A paired and authorized mobile client record
-- Server v1.6.0 for complete Android v0.7.0 snapshot management
+- Server v1.7.0 for synchronized naming, Incus version, and uptime reporting
 - Mobile API access enabled on the server
 
 ## Versioning
@@ -250,14 +263,14 @@ The Android client and server are versioned independently.
 Current release versions:
 
 ```text
-Server: v1.6.0
-Android Client: v0.7.0
+Server: v1.7.0
+Android Client: v0.8.0
 API Compatibility: v1
 ```
 
 The Android version balloon checks the server's advertised Android version. When a newer client is available, the balloon becomes a clickable update link to the APK published on the corresponding GitHub release.
 
-Future Android releases may work with older server releases when the API remains compatible, but snapshot management in Android v0.7.0 requires the server-side snapshot API included with server v1.6.0.
+Future Android releases may work with older server releases when the API remains compatible. Android v0.8.0 requires server v1.7.0 for two-way client-name synchronization and Incus version and uptime reporting.
 
 ## Security Notes
 

@@ -5503,6 +5503,10 @@ ensureDeviceId();
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(30000);
         conn.setRequestProperty("Accept", "application/json");
+        conn.setRequestProperty(
+            "X-Incus-Mobile-App-Version",
+            APP_VERSION
+        );
 
         if (bearerToken != null && !bearerToken.trim().isEmpty()) {
             conn.setRequestProperty("Authorization", "Bearer " + bearerToken);
